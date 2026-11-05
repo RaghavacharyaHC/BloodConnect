@@ -1,0 +1,278 @@
+{% extends "base.html" %}
+
+{% block title %}Emergency Blood Coordination — BloodConnect{% endblock %}
+
+{% block content %}
+<section class="page-header-section">
+    <div class="container">
+        <h1 class="page-title">Emergency Blood Coordination Center</h1>
+        <p class="page-subtitle">Rapid dispatch for life-saving blood demands, hospital stock matching, and consented community donor mobilization</p>
+    </div>
+</section>
+
+<div class="container page-content-container">
+    <!-- Alert Box -->
+    <div id="emergAlertBox" style="display:none; margin-bottom: 1.5rem;" class="alert" role="alert"></div>
+
+    <div class="two-col-layout">
+        <!-- Main Column: Active Requests List -->
+        <div>
+            <div class="form-preview-card" style="margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3>Active Emergency Requests</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="loadEmergencyRequests()">↻ Refresh Requests</button>
+                </div>
+                <p class="text-muted">Prioritized by clinical urgency level (CRITICAL, HIGH, MEDIUM).</p>
+
+                <div id="requestsLoading" class="text-muted">Loading live emergency demands from Emergency Microservice...</div>
+                <div id="requestsContainer" style="display: none; display: flex; flex-direction: column; gap: 1rem;"></div>
+            </div>
+
+            <!-- Match Recommendations Modal / Section -->
+            <div id="matchCardSection" class="feature-info-card" style="display: none; margin-top: 1.5rem; border: 2px solid #DC2626;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 id="matchHeader">Matching Resources</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="closeMatchSection()">✕ Close</button>
+                </div>
+
+                <div class="callout-box" style="margin: 1rem 0; font-size: 0.85rem; background: #FEF2F2; border-left: 4px solid #DC2626; color: #991B1B;">
+                    <strong>CLINICAL SAFETY MANDATE:</strong>
+                    <p id="clinicalDisclaimer" style="margin-top: 0.25rem;">
+                        All donor and inventory suggestions are subject to verified health screening, donor consent, and professional hospital transfusion protocols. BloodConnect does not make automated medical eligibility decisions.
+                    </p>
+                </div>
+
+                <div style="margin-bottom: 1rem;">
+                    <h4>Verified Blood Bank Stock</h4>
+                    <div id="matchingStockList" class="text-muted" style="font-size: 0.9rem;">Checking stock...</div>
+                </div>
+
+                <div>
+                    <h4>Consented Community Donors (Privacy Shield Active)</h4>
+                    <div id="matchingDonorsList" class="text-muted" style="font-size: 0.9rem;">Checking consented donors...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Column: Submit Emergency Request Form -->
+        <div>
+            <div class="feature-info-card">
+                <span class="emergency-badge" style="display:inline-block; margin-bottom: 0.5rem;">URGENT DISPATCH</span>
+                <h3>Broadcast Emergency Request</h3>
+                <p class="text-muted" style="font-size: 0.85rem;">Instantly alerts coordinated blood banks and registered volunteers.</p>
+
+                <form id="emergencyForm" onsubmit="submitEmergencyRequest(event)">
+                    <div class="form-group">
+                        <label class="form-label">Requester Full Name <span class="required">*</span></label>
+                        <input type="text" id="req_name" class="form-control" placeholder="Attendant or Physician name" value="{{ session.get('user_name', '') }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Contact Phone <span class="required">*</span></label>
+                        <input type="tel" id="req_phone" class="form-control" placeholder="e.g. 9876543210" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Hospital / Clinic Name <span class="required">*</span></label>
+                        <input type="text" id="req_hospital" class="form-control" placeholder="e.g. Apollo Memorial ICU, Room 402" required>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group flex-1">
+                            <label class="form-label">Blood Group <span class="required">*</span></label>
+                            <select id="req_blood_group" class="form-control" required>
+                                {% for bg in ['O-', 'O+', 'A-', 'A+', 'B-', 'B+', 'AB-', 'AB+'] %}
+                                <option value="{{ bg }}">{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+
+                        <div class="form-group flex-1">
+                            <label class="form-label">Units Needed <span class="required">*</span></label>
+                            <input type="number" id="req_units" class="form-control" min="1" max="15" value="2" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group flex-1">
+                            <label class="form-label">City / Location <span class="required">*</span></label>
+                            <input type="text" id="req_city" class="form-control" placeholder="e.g. Mumbai" value="Mumbai" required>
+                        </div>
+
+                        <div class="form-group flex-1">
+                            <label class="form-label">Urgency Level <span class="required">*</span></label>
+                            <select id="req_urgency" class="form-control" required>
+                                <option value="CRITICAL">Critical (Immediate / Surgery)</option>
+                                <option value="HIGH" selected>High (Within 6 hours)</option>
+                                <option value="MEDIUM">Medium (Within 24 hours)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Clinical Notes / Diagnosis</label>
+                        <textarea id="req_notes" class="form-control" rows="2" placeholder="e.g. Emergency trauma transfusion requirement"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block btn-lg" style="background: #DC2626;">
+                        🚨 Broadcast Emergency Request
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showEmergAlert(msg, isSuccess) {
+    var box = document.getElementById("emergAlertBox");
+    box.style.display = "block";
+    box.className = "alert " + (isSuccess ? "alert-success" : "alert-danger");
+    box.innerText = msg;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function loadEmergencyRequests() {
+    var loading = document.getElementById("requestsLoading");
+    var container = document.getElementById("requestsContainer");
+    loading.style.display = "block";
+    loading.innerText = "Loading live emergency demands from Emergency Microservice...";
+    container.style.display = "none";
+
+    fetch("/api/emergency/requests")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            loading.style.display = "none";
+            if (res.status === "error") {
+                loading.style.display = "block";
+                loading.innerText = "Service unavailable: " + res.message;
+                return;
+            }
+            var items = res.data || [];
+            if (items.length === 0) {
+                loading.style.display = "block";
+                loading.innerText = "No active emergency blood requests. All hospitals currently stable.";
+                return;
+            }
+            var html = "";
+            items.forEach(function(req) {
+                var urgencyBg = req.urgency === "CRITICAL" ? "#DC2626" : (req.urgency === "HIGH" ? "#F59E0B" : "#2563EB");
+                html += "<div class='role-card' style='text-align: left; padding: 1.25rem; border-left: 5px solid " + urgencyBg + ";'>";
+                html += "<div style='display:flex; justify-content:space-between; align-items:center;'>";
+                html += "<div><strong>Request " + req.request_id + "</strong> &bull; <span style='background:" + urgencyBg + "; color:#fff; padding:2px 8px; border-radius:4px; font-size:0.75rem; font-weight:700;'>" + req.urgency + "</span></div>";
+                html += "<span class='badge' style='background:#10B981; color:#fff;'>" + req.status + "</span>";
+                html += "</div>";
+                html += "<h4 style='margin: 0.5rem 0 0.25rem 0; font-size: 1.15rem; color:#DC2626;'>" + req.blood_group + " (" + req.component + ") &bull; " + req.units_required + " Unit(s) Required</h4>";
+                html += "<p style='margin:0; font-size:0.9rem;'><strong>Hospital:</strong> " + req.hospital_name + " (" + req.city + ")</p>";
+                html += "<p style='margin:0; font-size:0.85rem; color:#6B7280;'>Requested by: " + req.requester_name + " &bull; Phone: " + req.requester_phone + "</p>";
+                if (req.notes) {
+                    html += "<p style='margin-top:0.25rem; font-size:0.85rem; font-style:italic;'>\"" + req.notes + "\"</p>";
+                }
+                html += "<div style='margin-top: 0.75rem;'>";
+                html += "<button class='btn btn-primary btn-sm' onclick='inspectMatches(\"" + req.request_id + "\")'>🔎 Find Matching Banks &amp; Consented Donors</button>";
+                html += "</div>";
+                html += "</div>";
+            });
+            container.innerHTML = html;
+            container.style.display = "flex";
+        })
+        .catch(function(err) {
+            loading.style.display = "block";
+            loading.innerText = "Emergency Service is unreachable at /api/emergency/requests. Verify Emergency Microservice is running.";
+        });
+}
+
+function inspectMatches(requestId) {
+    var section = document.getElementById("matchCardSection");
+    var header = document.getElementById("matchHeader");
+    var stockList = document.getElementById("matchingStockList");
+    var donorsList = document.getElementById("matchingDonorsList");
+
+    section.style.display = "block";
+    header.innerText = "Resource Coordination for Request: " + requestId;
+    stockList.innerHTML = "Querying live inventory service...";
+    donorsList.innerHTML = "Querying consented donors database...";
+    section.scrollIntoView({ behavior: 'smooth' });
+
+    fetch("/api/emergency/requests/" + requestId + "/matches")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res.status === "error") {
+                stockList.innerText = "Failed to load matches: " + res.message;
+                return;
+            }
+            var data = res.data;
+            // Stock
+            var banks = data.blood_bank_stock || [];
+            if (banks.length === 0) {
+                stockList.innerHTML = "<p class='text-muted'>No current hospital blood reserves found matching this blood group and city.</p>";
+            } else {
+                var bHtml = "<ul class='benefit-list'>";
+                banks.forEach(function(b) {
+                    bHtml += "<li><strong>" + b.blood_bank_name + "</strong> (" + b.city + "): <span style='color:#DC2626; font-weight:700;'>" + b.units_available + " units available</span> of " + b.blood_group + "</li>";
+                });
+                bHtml += "</ul>";
+                stockList.innerHTML = bHtml;
+            }
+
+            // Donors
+            var donors = data.consented_donors || [];
+            if (donors.length === 0) {
+                donorsList.innerHTML = "<p class='text-muted'>No community volunteer donors currently available with explicit emergency contact consent in this city.</p>";
+            } else {
+                var dHtml = "<ul class='benefit-list'>";
+                donors.forEach(function(d) {
+                    dHtml += "<li><strong>" + d.name + "</strong> (" + d.blood_group + ", " + d.city + ") &bull; Masked Contact: <code>" + d.masked_phone + "</code></li>";
+                });
+                dHtml += "</ul>";
+                donorsList.innerHTML = dHtml;
+            }
+        })
+        .catch(function(err) {
+            stockList.innerText = "Error contacting matching engine: " + err;
+        });
+}
+
+function closeMatchSection() {
+    document.getElementById("matchCardSection").style.display = "none";
+}
+
+function submitEmergencyRequest(e) {
+    e.preventDefault();
+    var payload = {
+        requester_name: document.getElementById("req_name").value.trim(),
+        requester_phone: document.getElementById("req_phone").value.trim(),
+        hospital_name: document.getElementById("req_hospital").value.trim(),
+        blood_group: document.getElementById("req_blood_group").value,
+        units_required: parseInt(document.getElementById("req_units").value, 10),
+        city: document.getElementById("req_city").value.trim(),
+        urgency: document.getElementById("req_urgency").value,
+        notes: document.getElementById("req_notes").value.trim(),
+        requester_id: "{{ session.get('user_id', '') }}"
+    };
+
+    fetch("/api/emergency/requests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.status === "success") {
+            showEmergAlert("Urgent Request Broadcast: " + res.message + " (Request ID: " + res.data.request_id + ")", true);
+            loadEmergencyRequests();
+            document.getElementById("emergencyForm").reset();
+        } else {
+            showEmergAlert("Request submission failed: " + res.message, false);
+        }
+    })
+    .catch(function(err) {
+        showEmergAlert("Failed to reach Emergency Service: " + err, false);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    loadEmergencyRequests();
+});
+</script>
+{% endblock %}

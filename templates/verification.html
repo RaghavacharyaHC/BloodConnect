@@ -1,0 +1,243 @@
+{% extends "base.html" %}
+
+{% block title %}Institutional Staff Verification — BloodConnect{% endblock %}
+
+{% block content %}
+<section class="page-header-section">
+    <div class="container">
+        <h1 class="page-title">Institutional KYC &amp; Staff Verification</h1>
+        <p class="page-subtitle">Multi-tier identity review for hospital clinicians, blood bank managers, and authorized institutional staff</p>
+    </div>
+</section>
+
+<div class="container page-content-container">
+    <!-- Alert Box -->
+    <div id="verifAlertBox" style="display:none; margin-bottom: 1.5rem;" class="alert" role="alert"></div>
+
+    <div class="two-col-layout">
+        <!-- Left: Staff Verification Submission Form -->
+        <div>
+            <div class="form-preview-card">
+                <h3>Submit Institutional Verification</h3>
+                <p class="text-muted">Upload your official credentials for authorized blood issuance privileges.</p>
+
+                <!-- Crucial Rule Callout -->
+                <div class="callout-box" style="margin: 1rem 0; font-size: 0.85rem; background: #EFF6FF; border-left: 4px solid #2563EB; color: #1E40AF;">
+                    <strong>GOVERNANCE REQUIREMENT:</strong>
+                    <p style="margin-top: 0.25rem;">
+                        LinkedIn profiles and email domains do NOT automatically verify institutional authorization. Full verification strictly requires administrator review of official hospital or blood bank identification numbers.
+                    </p>
+                </div>
+
+                <form id="verificationForm" onsubmit="submitVerification(event)">
+                    <div class="form-group">
+                        <label class="form-label">Institution Type <span class="required">*</span></label>
+                        <select id="verif_inst_type" class="form-control" required>
+                            <option value="hospital">Hospital Blood Reserve</option>
+                            <option value="blood_bank">Certified Blood Bank</option>
+                            <option value="campus_clinic">Campus Health Clinic</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Institution Legal Name <span class="required">*</span></label>
+                        <input type="text" id="verif_inst_name" class="form-control" placeholder="e.g. Apollo Memorial Hospital" value="{{ session.get('hospital_name', '') }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Official Employee ID / Medical License Number <span class="required">*</span></label>
+                        <input type="text" id="verif_id_num" class="form-control" placeholder="e.g. MED-REG-2026-9988" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Supporting Document Reference / File Path</label>
+                        <input type="text" id="verif_doc_path" class="form-control" placeholder="e.g. docs/verification/emp_badge_9988.pdf">
+                        <small class="form-text-hint">Uploaded documents are stored in restricted-access directories.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Optional LinkedIn Profile URL</label>
+                        <input type="url" id="verif_linkedin" class="form-control" placeholder="https://linkedin.com/in/username">
+                        <small class="form-text-hint">For identity corroboration only; does not bypass admin review.</small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        Submit for Administrator Review
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right: Verification Status & Admin Review Portal -->
+        <div>
+            <!-- Status Card -->
+            <div class="feature-info-card" style="margin-bottom: 2rem;">
+                <h3>Your Verification Status</h3>
+                <div id="statusDisplay" style="margin-top: 1rem;">
+                    <div class="text-muted">Querying verification records...</div>
+                </div>
+            </div>
+
+            <!-- Admin Review Panel (Visible to Admin Role) -->
+            {% if session.get('user_role') == 'admin' %}
+            <div class="form-preview-card" style="border: 2px solid #2563EB;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                    <h3>Administrator Review Desk</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="loadPendingVerifications()">↻ Refresh</button>
+                </div>
+                <p class="text-muted" style="font-size: 0.85rem;">Pending staff verification requests awaiting your inspection.</p>
+
+                <div id="pendingLoading" class="text-muted">Loading pending requests...</div>
+                <div id="pendingList" style="margin-top: 1rem; display: flex; flex-direction: column; gap: 1rem;"></div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function showVerifAlert(msg, isSuccess) {
+    var box = document.getElementById("verifAlertBox");
+    box.style.display = "block";
+    box.className = "alert " + (isSuccess ? "alert-success" : "alert-danger");
+    box.innerText = msg;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function loadVerificationStatus() {
+    var userId = "{{ session.get('user_id', '') }}";
+    var el = document.getElementById("statusDisplay");
+    if (!userId) {
+        el.innerHTML = "<p class='text-muted'>Please log in to view or update your institutional verification status.</p>";
+        return;
+    }
+
+    fetch("/api/users/verification/status/" + userId)
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            var data = res.data || {};
+            var status = data.status || "Unverified";
+            var color = status === "Verified" ? "#10B981" : (status === "Pending Review" ? "#F59E0B" : "#6B7280");
+            var html = "<div style='display:flex; align-items:center; gap:0.75rem; margin-bottom:1rem;'>";
+            html += "<span style='font-size:1.5rem;'>🛡️</span>";
+            html += "<div><div style='font-size:1.25rem; font-weight:800; color:" + color + ";'>" + status + "</div>";
+            html += "<div style='font-size:0.85rem; color:#6B7280;'>User: " + userId + "</div></div></div>";
+
+            if (status === "Verified") {
+                html += "<p style='color:#10B981; font-weight:600;'>✓ Authorized for clinical blood issuance and stock confirmation.</p>";
+            } else if (status === "Pending Review") {
+                html += "<p class='text-muted'>Your credentials are queued for administrative review. You will receive an email notification upon review completion.</p>";
+            } else {
+                html += "<p class='text-muted'>Submit your institutional ID and license number using the form to request verified staff privileges.</p>";
+            }
+            el.innerHTML = html;
+        })
+        .catch(function(err) {
+            el.innerHTML = "<p class='text-muted'>User &amp; Verification Service unreachable.</p>";
+        });
+}
+
+function submitVerification(e) {
+    e.preventDefault();
+    var userId = "{{ session.get('user_id', '') }}";
+    if (!userId) {
+        showVerifAlert("Please sign in first before submitting verification documents.", false);
+        return;
+    }
+
+    var payload = {
+        user_id: userId,
+        institution_type: document.getElementById("verif_inst_type").value,
+        institution_name: document.getElementById("verif_inst_name").value.trim(),
+        id_number: document.getElementById("verif_id_num").value.trim(),
+        document_path: document.getElementById("verif_doc_path").value.trim(),
+        linkedin_url: document.getElementById("verif_linkedin").value.trim()
+    };
+
+    fetch("/api/users/verification/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.status === "success") {
+            showVerifAlert("Verification Request Submitted: " + res.message, true);
+            loadVerificationStatus();
+        } else {
+            showVerifAlert("Submission Failed: " + res.message, false);
+        }
+    })
+    .catch(function(err) {
+        showVerifAlert("Failed to reach Verification Service: " + err, false);
+    });
+}
+
+{% if session.get('user_role') == 'admin' %}
+function loadPendingVerifications() {
+    var loading = document.getElementById("pendingLoading");
+    var list = document.getElementById("pendingList");
+    loading.style.display = "block";
+    list.innerHTML = "";
+
+    fetch("/api/users/verification/pending")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            loading.style.display = "none";
+            var items = res.data || [];
+            if (items.length === 0) {
+                list.innerHTML = "<p class='text-muted'>No pending staff verification requests at this time.</p>";
+                return;
+            }
+            var html = "";
+            items.forEach(function(item) {
+                html += "<div class='role-card' style='text-align:left; padding:1rem;'>";
+                html += "<strong>" + item.name + "</strong> (" + item.user_id + ")<br>";
+                html += "<span style='font-size:0.85rem;'>Institution: <strong>" + item.institution_name + "</strong> (" + item.institution_type + ")</span><br>";
+                html += "<span style='font-size:0.85rem;'>ID Number: <code>" + item.id_number + "</code></span><br>";
+                if (item.linkedin_url) {
+                    html += "<span style='font-size:0.85rem;'>LinkedIn: <a href='" + item.linkedin_url + "' target='_blank'>View Profile</a></span><br>";
+                }
+                html += "<div style='display:flex; gap:0.5rem; margin-top:0.75rem;'>";
+                html += "<button class='btn btn-primary btn-sm' onclick='reviewRequest(\"" + item.user_id + "\", \"Verified\")'>✓ Approve</button>";
+                html += "<button class='btn btn-secondary btn-sm' onclick='reviewRequest(\"" + item.user_id + "\", \"Rejected\")'>✕ Reject</button>";
+                html += "</div>";
+                html += "</div>";
+            });
+            list.innerHTML = html;
+        })
+        .catch(function(err) {
+            loading.innerText = "Error loading pending verifications.";
+        });
+}
+
+function reviewRequest(userId, outcome) {
+    fetch("/api/users/verification/review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            user_id: userId,
+            status: outcome,
+            reviewer_id: "{{ session.get('user_id', 'ADM-SYSTEM-01') }}",
+            notes: "Administrative inspection complete: " + outcome
+        })
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        showVerifAlert("Decision saved: User " + userId + " marked as " + outcome, true);
+        loadPendingVerifications();
+    })
+    .catch(function(err) {
+        showVerifAlert("Failed to save review decision: " + err, false);
+    });
+}
+{% endif %}
+
+document.addEventListener("DOMContentLoaded", function() {
+    loadVerificationStatus();
+    {% if session.get('user_role') == 'admin' %}
+    loadPendingVerifications();
+    {% endif %}
+});
+</script>
+{% endblock %}

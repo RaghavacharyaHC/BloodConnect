@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="BloodConnect — College Community Blood Donor and Emergency Blood Availability Portal. Connect with verified donors and hospital blood banks quickly.">
     <title>{% block title %}BloodConnect — Blood Donor & Emergency Portal{% endblock %}</title>
-    
+
     <!-- Google Fonts: Outfit and Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
+
     <!-- Main Stylesheet -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
@@ -61,8 +61,26 @@
                         <a href="{{ url_for('become_donor') }}" class="nav-link {% if request.endpoint == 'become_donor' %}active{% endif %}">Become a Donor</a>
                     </li>
                     <li class="nav-item">
+                        <a href="{{ url_for('emergency_portal') }}" class="nav-link {% if request.endpoint == 'emergency_portal' %}active{% endif %}">Emergency</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ url_for('inventory_portal') }}" class="nav-link {% if request.endpoint == 'inventory_portal' %}active{% endif %}">Inventory</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ url_for('analytics_portal') }}" class="nav-link {% if request.endpoint == 'analytics_portal' %}active{% endif %}">Analytics</a>
+                    </li>
+                    {% if session.get('user_id') or session.get('donor_id') or session.get('is_staff') %}
+                    <li class="nav-item">
+                        <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ url_for('logout') }}" class="nav-link">Logout</a>
+                    </li>
+                    {% else %}
+                    <li class="nav-item">
                         <a href="{{ url_for('login') }}" class="nav-link {% if request.endpoint == 'login' %}active{% endif %}">Login</a>
                     </li>
+                    {% endif %}
                 </ul>
                 <div class="nav-actions">
                     <a href="{{ url_for('become_donor') }}" class="btn btn-primary btn-sm">Register as Donor</a>

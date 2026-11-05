@@ -501,5 +501,40 @@ def health_check():
     }), 200
 
 
+@app.route("/dashboard")
+def dashboard():
+    """Role-aware user dashboard."""
+    role = session.get("user_role") or ("donor" if session.get("donor_id") else ("hospital_staff" if session.get("is_staff") else "donor"))
+    user_id = session.get("donor_id") or session.get("staff_id") or session.get("user_id")
+    if not user_id:
+        flash("Please log in to access your dashboard.", "info")
+        return redirect(url_for("login"))
+    return render_template("dashboard.html", role=role, user_id=user_id)
+
+
+@app.route("/inventory-portal")
+def inventory_portal():
+    """Real-time blood bank inventory and stock portal."""
+    return render_template("inventory.html")
+
+
+@app.route("/emergency-portal")
+def emergency_portal():
+    """Emergency blood request coordination portal."""
+    return render_template("emergency.html")
+
+
+@app.route("/analytics-portal")
+def analytics_portal():
+    """Executive inventory analytics and predictive intelligence portal."""
+    return render_template("analytics.html")
+
+
+@app.route("/verification-portal")
+def verification_portal():
+    """Institutional staff verification and KYC review portal."""
+    return render_template("verification.html")
+
+
 if __name__ == "__main__":
     app.run(debug=True, host="127.0.0.1", port=5000)

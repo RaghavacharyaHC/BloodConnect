@@ -277,3 +277,74 @@ To run the live HTTP socket startup verification script:
 ```powershell
 python verify_startup.py
 ```
+
+---
+
+## 🏛️ Microservices Architecture & Orchestration (Version 2.0)
+
+BloodConnect has been structured into a modular **Microservices Architecture** adhering strictly to the **Database-per-Service** design pattern. Direct database joins across service boundaries are prohibited; all services interact via REST APIs with HMAC-SHA256 tokens and service authorization headers.
+
+### Port Allocation & Service Catalog
+| Service Name | Port | Directory | Database Ownership | Primary Role |
+|---|---|---|---|---|
+| **API Gateway** | `5000` | `api-gateway/` | Stateless Proxy | Ingress, Reverse Proxy, Token Auth, Rate Limiting, Health Monitoring |
+| **Auth Service** | `5001` | `services/auth-service/` | `auth` schema / `auth.db` | Registration, PBKDF2 Password Hashing, JWT Tokens, OTP Generation |
+| **User Service** | `5002` | `services/user-service/` | `users` schema / `users.db` | Dynamic Profiles, Consent Management, Staff KYC & Identity Verification |
+| **Inventory Service** | `5003` | `services/inventory-service/` | `inventory` schema / `inventory.db` | Blood Stock Ownership, Idempotent Issuance, Negative Stock Prevention |
+| **Emergency Service** | `5004` | `services/emergency-service/` | `emergency` schema / `emergency.db` | Urgent Requests, Hospital & Consented Donor Matching, Broadcast Alerts |
+| **History Service** | `5005` | `services/history-service/` | `history` schema / `history.db` | Immutable Clinical Logs for Donors, Recipients & Blood Banks |
+| **Notification Service** | `5006` | `services/notification-service/` | `notifications` schema / `notifications.db` | Dispatch Email, OTP Delivery, Expiry & Shortage Alerts (SMTP / Simulated) |
+| **Analytics Service** | `5007` | `services/analytics-service/` | `analytics` schema / `analytics.db` | Pandas-Powered Supply-Demand Aggregation & Shortage Forecasting |
+| **Audit Service** | `5008` | `services/audit-service/` | `audit` schema / `audit.db` | Append-Only Compliance & Security Ledger (Credentials Redacted) |
+
+### 🚀 Starting the Integrated Microservices on Windows 10
+
+Start the API Gateway and all eight microservices concurrently using any of the following commands:
+
+**Option 1: Using Python Orchestrator**
+```powershell
+python run_microservices.py
+```
+
+**Option 2: Using PowerShell Script**
+```powershell
+.\start_all.ps1
+```
+
+**Option 3: Using Windows Batch File**
+```cmd
+start_all.bat
+```
+
+**Option 4: Using Docker Compose (if Docker is installed)**
+```bash
+docker compose up --build
+```
+
+**Option 5: Fallback Monolithic Mode**
+```powershell
+python app.py
+```
+
+### 🧪 Microservices Test Commands
+```powershell
+# 1. Monolithic Baseline Tests (29 tests)
+python test_app.py
+
+# 2. Live HTTP Socket Startup Test
+python verify_startup.py
+
+# 3. Microservice Isolated Import Tests
+python tests/test_services_startup.py
+
+# 4. Microservices Full Integration & Gateway Route Suite (14 tests)
+python tests/test_microservices_integration.py
+
+# 5. Live Microservices Ecosystem Health Probe
+python run_microservices.py --test
+```
+
+### 🔑 Demo Credentials for Hackathon Evaluation
+- **System Administrator:** `admin@bloodconnect.local` / `AdminPass@2026`
+- **Hospital Staff:** `staff.apollo@hospital.local` / `StaffPass@2026`
+- **Volunteer Donor:** Sign up via `/become-donor` for immediate Digital Donor Card and QR generation.

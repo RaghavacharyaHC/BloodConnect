@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — BloodConnect Microservices Portal{% endblock %}
+
+{% block content %}
+<section class="page-header-section">
+    <div class="container">
+        <h1 class="page-title">User Dashboard</h1>
+        <p class="page-subtitle">Welcome back, <strong>{{ session.get('user_name', 'Member') }}</strong> &bull; Role: <span class="role-badge">{{ session.get('user_role', 'user').replace('_', ' ').title() }}</span></p>
+    </div>
+</section>
+
+<div class="container page-content-container">
+    {% set role = session.get('user_role', 'donor') %}
+
+    <!-- ========================================== -->
+    <!-- DONOR DASHBOARD VIEW -->
+    <!-- ========================================== -->
+    {% if role == 'donor' %}
+    <div class="two-col-layout">
+        <div class="feature-info-card">
+            <h3>Your Volunteer Donor Pass</h3>
+            <p>Your digital pass is linked to your unpredictable 256-bit QR verification token.</p>
+            <div style="margin: 1.5rem 0;">
+                <a href="{{ url_for('donor_card', donor_id=session.get('user_id')) }}" class="btn btn-primary btn-block">
+                    View My Digital Donor Card &amp; QR Pass &rarr;
+                </a>
+            </div>
+            <div class="callout-box">
+                <h4>Privacy Safeguard Active</h4>
+                <p>Your contact phone is masked on public directories. Only authorized blood bank staff can record genuine donation stamps.</p>
+            </div>
+        </div>
+
+        <div class="form-preview-card">
+            <h3>Verified Clinical Donation History</h3>
+            <p class="text-muted">Only officially verified hospital donations appear in this clinical ledger.</p>
+            <div id="donorHistoryList" style="margin-top: 1rem;">
+                <p class="text-muted">Loading your verified donations from History Service...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var userId = "{{ session.get('user_id') }}";
+        fetch("/api/history/donor/" + userId)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var el = document.getElementById("donorHistoryList");
+                var items = data.data || [];
+                if (items.length === 0) {
+                    el.innerHTML = "<p class='text-muted'>No verified donation records found yet. Donate at a campus blood drive or hospital to earn your verified clinical stamps!</p>";
+                    return;
+                }
+                var html = "<ul class='benefit-list'>";
+                items.forEach(function(rec) {
+                    html += "<li><strong>" + rec.donation_date + "</strong>: " + rec.units + " unit(s) of " + rec.blood_group + " (" + rec.component + ") at " + rec.blood_bank_name + " &mdash; <span class='badge' style='background:#10B981; color:#fff; padding:2px 8px; border-radius:4px;'>Verified</span></li>";
+                });
+                html += "</ul>";
+                el.innerHTML = html;
+            })
+            .catch(function(err) {
+                document.getElementById("donorHistoryList").innerHTML = "<p class='text-muted'>History service currently updating.</p>";
+            });
+    });
+    </script>
+
+    <!-- ========================================== -->
+    <!-- PATIENT / RECIPIENT DASHBOARD VIEW -->
+    <!-- ========================================== -->
+    {% elif role == 'patient' %}
+    <div class="two-col-layout">
+        <div class="feature-info-card">
+            <h3>Emergency Assistance Portal</h3>
+            <p>Need urgent blood for a patient or family member? Create an emergency request to coordinate matching blood banks and consented community volunteers.</p>
+            <a href="{{ url_for('emergency_portal') }}" class="btn btn-primary btn-block" style="margin-top: 1rem;">
+                Open Emergency Request Center &rarr;
+            </a>
+        </div>
+
+        <div class="form-preview-card">
+            <h3>Your Blood Receiving History</h3>
+            <p class="text-muted">Verified record of blood units received through authorized hospital transfusions.</p>
+            <div id="patientHistoryList" style="margin-top: 1rem;">
+                <p class="text-muted">Loading receiving history...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var userId = "{{ session.get('user_id') }}";
+        fetch("/api/history/recipient/" + userId)
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var el = document.getElementById("patientHistoryList");
+                var items = data.data || [];
+                if (items.length === 0) {
+                    el.innerHTML = "<p class='text-muted'>No receiving records found for your account.</p>";
+                    return;
+                }
+                var html = "<ul class='benefit-list'>";
+                items.forEach(function(rec) {
+                    html += "<li><strong>" + rec.receiving_date + "</strong>: " + rec.units + " unit(s) of " + rec.blood_group + " received at " + rec.hospital_name + "</li>";
+                });
+                html += "</ul>";
+                el.innerHTML = html;
+            });
+    });
+    </script>
+
+    <!-- ========================================== -->
+    <!-- HOSPITAL / BLOOD BANK STAFF DASHBOARD VIEW -->
+    <!-- ========================================== -->
+    {% elif role in ['blood_bank_staff', 'hospital_staff'] %}
+    <div class="two-col-layout">
+        <div class="feature-info-card">
+            <h3>Institutional Operations</h3>
+            <p>Manage blood stock batches, verify donor collections, issue blood units with negative-inventory protection, and coordinate emergency fulfillments.</p>
+            <div style="display: flex; gap: 1rem; flex-direction: column; margin-top: 1.5rem;">
+                <a href="{{ url_for('inventory_portal') }}" class="btn btn-primary">Open Inventory &amp; Stock Portal &rarr;</a>
+                <a href="{{ url_for('emergency_portal') }}" class="btn btn-secondary">Coordinate Emergency Demands &rarr;</a>
+                <a href="{{ url_for('verification_portal') }}" class="btn btn-secondary">Submit KYC Verification Documents &rarr;</a>
+            </div>
+        </div>
+
+        <div class="form-preview-card">
+            <h3>Quick Actions</h3>
+            <div class="callout-box">
+                <h4>Idempotent Blood Issuance</h4>
+                <p>BloodConnect enforces transactional stock reservations and idempotency keys to ensure duplicate submissions never cause negative inventory.</p>
+            </div>
+            <div style="margin-top: 1rem;">
+                <a href="{{ url_for('analytics_portal') }}" class="btn btn-primary btn-block">Inspect Analytics Intelligence &rarr;</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- ADMINISTRATOR DASHBOARD VIEW -->
+    <!-- ========================================== -->
+    {% elif role == 'admin' %}
+    <div style="display: flex; flex-direction: column; gap: 2rem;">
+        <div class="feature-info-card">
+            <h3>System Administration &amp; Compliance Hub</h3>
+            <p>Administer the BloodConnect microservices mesh, review institutional staff verifications, and inspect immutable audit trails.</p>
+            <div style="display: flex; gap: 1rem; margin-top: 1rem; flex-wrap: wrap;">
+                <a href="{{ url_for('verification_portal') }}" class="btn btn-primary">Review Staff Verifications &rarr;</a>
+                <a href="{{ url_for('analytics_portal') }}" class="btn btn-secondary">View Analytics &amp; Predictions &rarr;</a>
+                <a href="{{ url_for('aggregate_health') }}" target="_blank" class="btn btn-secondary">Ecosystem Health API &rarr;</a>
+            </div>
+        </div>
+
+        <div class="form-preview-card">
+            <h3>Recent Security &amp; Compliance Audit Logs</h3>
+            <p class="text-muted">Immutable append-only ledger managed by the Audit Microservice.</p>
+            <div id="adminAuditTableContainer" style="overflow-x: auto; margin-top: 1rem;">
+                <p class="text-muted">Loading audit ledger...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function() {
+        fetch("/api/audit/logs?limit=15")
+            .then(function(r) { return r.json(); })
+            .then(function(data) {
+                var el = document.getElementById("adminAuditTableContainer");
+                var logs = data.data || [];
+                if (logs.length === 0) {
+                    el.innerHTML = "<p class='text-muted'>No audit logs recorded yet.</p>";
+                    return;
+                }
+                var html = "<table class='results-table' style='width:100%; font-size:0.85rem;'><thead><tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th><th>IP</th></tr></thead><tbody>";
+                logs.forEach(function(l) {
+                    html += "<tr><td>" + l.created_at + "</td><td>" + l.actor_id + "</td><td>" + l.actor_role + "</td><td><strong>" + l.action + "</strong></td><td>" + l.entity_type + " (" + l.entity_id + ")</td><td>" + (l.ip_address || "127.0.0.1") + "</td></tr>";
+                });
+                html += "</tbody></table>";
+                el.innerHTML = html;
+            })
+            .catch(function(err) {
+                document.getElementById("adminAuditTableContainer").innerHTML = "<p class='text-muted'>Audit service log view unavailable.</p>";
+            });
+    });
+    </script>
+    {% endif %}
+</div>
+{% endblock %}

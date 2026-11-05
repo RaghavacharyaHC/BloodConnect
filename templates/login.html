@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Portal Login — BloodConnect{% endblock %}
+{% block title %}Portal Login — BloodConnect Microservices Ingress{% endblock %}
 
 {% block content %}
 <section class="page-header-section">
     <div class="container">
         <h1 class="page-title">BloodConnect Portal Login</h1>
-        <p class="page-subtitle">Select your account role to access your dedicated portal dashboard</p>
+        <p class="page-subtitle">Access your role-specific dashboard across the distributed BloodConnect network</p>
     </div>
 </section>
 
@@ -17,37 +17,37 @@
             <div class="role-icon-box">🩸</div>
             <h3 class="role-title">Volunteer Donor</h3>
             <p class="role-desc">
-                Access your digital donor ID card, QR verification badge, and check your registered blood profile.
+                Access your digital donor ID card, QR verification badge, and verified clinical donation records.
             </p>
             <span class="role-badge">Role: Donor</span>
         </div>
 
         <!-- Role 2: Patient/Attendant -->
         <div class="role-card">
-            <div class="role-icon-box">🏥</div>
+            <div class="role-icon-box">🚨</div>
             <h3 class="role-title">Patient / Attendant</h3>
             <p class="role-desc">
-                Search compatible blood units across regional blood banks and campus health reserves.
+                Broadcast emergency blood requests, track real-time fulfillment, and view blood receipt logs.
             </p>
             <span class="role-badge">Role: Patient</span>
         </div>
 
         <!-- Role 3: Hospital / Blood Bank Staff -->
         <div class="role-card">
-            <div class="role-icon-box">💉</div>
-            <h3 class="role-title">Hospital Blood Bank</h3>
+            <div class="role-icon-box">🏥</div>
+            <h3 class="role-title">Blood Bank &amp; Hospital</h3>
             <p class="role-desc">
-                Authorized clinicians authenticate to verify donor attendance and log genuine donation records.
+                Authorized staff update inventory batches, issue units with idempotency, and coordinate emergencies.
             </p>
-            <span class="role-badge">Role: Hospital Staff</span>
+            <span class="role-badge">Role: Staff</span>
         </div>
 
         <!-- Role 4: Administrator -->
         <div class="role-card">
             <div class="role-icon-box">⚙️</div>
-            <h3 class="role-title">Administrator</h3>
+            <h3 class="role-title">System Administrator</h3>
             <p class="role-desc">
-                System administration and verification auditing across college chapters.
+                Review staff KYC verifications, inspect immutable security audit trails, and monitor service health.
             </p>
             <span class="role-badge">Role: Admin</span>
         </div>
@@ -58,7 +58,7 @@
         <div class="login-box">
             <div class="login-box-header">
                 <h3>Sign In to BloodConnect</h3>
-                <p class="text-muted">Secure password authentication with SQLite persistence</p>
+                <p class="text-muted">Cryptographic HMAC-SHA256 Token Authentication</p>
             </div>
 
             {% if error %}
@@ -72,33 +72,34 @@
                     <label for="login_role" class="form-label">Select Role</label>
                     <select id="login_role" name="role" class="form-control" required>
                         <option value="donor" {% if role == 'donor' or not role %}selected{% endif %}>Volunteer Donor</option>
-                        <option value="hospital" {% if role == 'hospital' %}selected{% endif %}>Hospital / Blood Bank Staff</option>
-                        <option value="patient" {% if role == 'patient' %}selected{% endif %}>Patient / Attendant</option>
+                        <option value="patient" {% if role == 'patient' %}selected{% endif %}>Patient / Blood Recipient</option>
+                        <option value="blood_bank_staff" {% if role == 'blood_bank_staff' or role == 'hospital' %}selected{% endif %}>Blood Bank Staff</option>
+                        <option value="hospital_staff" {% if role == 'hospital_staff' %}selected{% endif %}>Hospital Staff</option>
                         <option value="admin" {% if role == 'admin' %}selected{% endif %}>System Administrator</option>
                     </select>
                 </div>
 
                 <div class="form-group">
                     <label for="login_email" class="form-label">Registered Email</label>
-                    <input 
-                        type="email" 
-                        id="login_email" 
-                        name="email" 
-                        class="form-control" 
-                        placeholder="e.g. donor@college.edu or staff@hospital.org" 
-                        value="{{ email or '' }}" 
+                    <input
+                        type="email"
+                        id="login_email"
+                        name="email"
+                        class="form-control"
+                        placeholder="e.g. donor@college.edu or admin@bloodconnect.local"
+                        value="{{ email or '' }}"
                         required
                     >
                 </div>
 
                 <div class="form-group">
                     <label for="login_password" class="form-label">Password</label>
-                    <input 
-                        type="password" 
-                        id="login_password" 
-                        name="password" 
-                        class="form-control" 
-                        placeholder="••••••••" 
+                    <input
+                        type="password"
+                        id="login_password"
+                        name="password"
+                        class="form-control"
+                        placeholder="••••••••"
                         required
                     >
                 </div>
@@ -108,8 +109,14 @@
                 </button>
             </form>
 
+            <div class="callout-box" style="margin-top: 1rem; font-size: 0.85rem;">
+                <strong>Demo Credentials for Evaluation:</strong><br>
+                &bull; <em>Admin:</em> admin@bloodconnect.local / AdminPass@2026<br>
+                &bull; <em>Staff:</em> staff.apollo@hospital.local / StaffPass@2026
+            </div>
+
             <div class="login-footer-links">
-                <a href="{{ url_for('become_donor') }}">New donor? Register here</a>
+                <a href="{{ url_for('become_donor') }}">New user? Create account</a>
                 <span>&bull;</span>
                 <a href="{{ url_for('home') }}">Back to Home</a>
             </div>

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory Analytics &amp; Shortage Intelligence — BloodConnect{% endblock %}
+
+{% block content %}
+<section class="page-header-section">
+    <div class="container">
+        <h1 class="page-title">Blood Inventory Intelligence &amp; Analytics</h1>
+        <p class="page-subtitle">Real-time supply-demand balance, component distribution, shortage detection, and predictive burn-rate forecasting</p>
+    </div>
+</section>
+
+<div class="container page-content-container">
+    <!-- Top Level Metric Cards -->
+    <div class="roles-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-bottom: 2rem;">
+        <div class="role-card" style="text-align: center;">
+            <div class="role-icon-box" style="margin: 0 auto 0.5rem auto;">🩸</div>
+            <div id="metricTotalUnits" style="font-size: 2.25rem; font-weight: 800; color: #DC2626;">--</div>
+            <div class="text-muted" style="font-weight: 600;">Total Available Units</div>
+        </div>
+
+        <div class="role-card" style="text-align: center;">
+            <div class="role-icon-box" style="margin: 0 auto 0.5rem auto;">🚨</div>
+            <div id="metricTotalDemand" style="font-size: 2.25rem; font-weight: 800; color: #F59E0B;">--</div>
+            <div class="text-muted" style="font-weight: 600;">Total Active Demands</div>
+        </div>
+
+        <div class="role-card" style="text-align: center;">
+            <div class="role-icon-box" style="margin: 0 auto 0.5rem auto;">⚠️</div>
+            <div id="metricShortagesCount" style="font-size: 2.25rem; font-weight: 800; color: #EF4444;">--</div>
+            <div class="text-muted" style="font-weight: 600;">Groups with Shortage Alert</div>
+        </div>
+
+        <div class="role-card" style="text-align: center;">
+            <div class="role-icon-box" style="margin: 0 auto 0.5rem auto;">🏥</div>
+            <div id="metricHospitalsCount" style="font-size: 2.25rem; font-weight: 800; color: #10B981;">--</div>
+            <div class="text-muted" style="font-weight: 600;">Participating Blood Centers</div>
+        </div>
+    </div>
+
+    <!-- Blood Group Breakdown & Shortages Grid -->
+    <div class="two-col-layout" style="margin-bottom: 2rem;">
+        <!-- Left: Blood Group Inventory Breakdown -->
+        <div class="form-preview-card">
+            <h3>Inventory by Blood Group</h3>
+            <p class="text-muted">Aggregated across all verified hospital and campus blood reserves.</p>
+            <div id="bgInventoryGrid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-top: 1rem;">
+                <div class="text-muted">Loading group breakdown...</div>
+            </div>
+        </div>
+
+        <!-- Right: Shortage Detection Alerts -->
+        <div class="feature-info-card">
+            <h3>Automated Shortage Detection</h3>
+            <p class="text-muted">Flags blood groups where current units are below safety thresholds or outstripped by demand.</p>
+            <div id="shortagesList" style="margin-top: 1rem;">
+                <div class="text-muted">Scanning for shortage conditions...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Predictive Shortage Intelligence (Pandas Engine) -->
+    <div class="form-preview-card" style="margin-bottom: 2rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+            <h3>Predictive Shortage Forecasting (Pandas Statistical Engine)</h3>
+            <div>
+                <button class="btn btn-secondary btn-sm" onclick="loadPredictions(7)">7-Day Horizon</button>
+                <button class="btn btn-secondary btn-sm" onclick="loadPredictions(14)">14-Day Horizon</button>
+            </div>
+        </div>
+        <p class="text-muted">Simulates moving-average hospital burn rates and projects days until reserve depletion.</p>
+
+        <!-- Prominent Regulatory Disclaimer -->
+        <div class="callout-box" style="margin: 1rem 0; font-size: 0.85rem; background: #FFFBEB; border-left: 4px solid #F59E0B; color: #92400E;">
+            <strong>MANDATORY REGULATORY DISCLAIMER:</strong>
+            <p id="predictionDisclaimer" style="margin-top: 0.25rem;">
+                This predictive model utilizes synthetic demonstration parameters for hackathon evaluation only. It is NOT medically validated, FDA/CE certified, or clinically guaranteed. Actual blood bank ordering and emergency replenishment must be conducted by qualified medical officers.
+            </p>
+        </div>
+
+        <div id="predictionsLoading" class="text-muted">Computing forecast models...</div>
+        <div id="predictionsTableWrapper" style="overflow-x: auto; display: none;">
+            <table class="results-table" style="width: 100%; font-size: 0.9rem;">
+                <thead>
+                    <tr>
+                        <th>Blood Group</th>
+                        <th>Current Reserve</th>
+                        <th>Daily Burn Rate</th>
+                        <th>Projected Depletion</th>
+                        <th>Projected Units at Horizon</th>
+                        <th>Risk Assessment</th>
+                    </tr>
+                </thead>
+                <tbody id="predictionsTableBody"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function loadAnalyticsOverview() {
+    fetch("/api/analytics/overview")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            if (res.status === "error") {
+                document.getElementById("bgInventoryGrid").innerHTML = "<div class='text-muted'>Analytics Service unreachable: " + res.message + "</div>";
+                return;
+            }
+            var data = res.data;
+            document.getElementById("metricTotalUnits").innerText = data.total_available_units || 0;
+            document.getElementById("metricTotalDemand").innerText = data.total_active_demands || 0;
+            document.getElementById("metricShortagesCount").innerText = (data.shortages || []).length;
+            document.getElementById("metricHospitalsCount").innerText = Object.keys(data.blood_bank_inventory || {}).length;
+
+            // Render Blood Group Grid
+            var bgGrid = document.getElementById("bgInventoryGrid");
+            var groups = data.blood_group_inventory || {};
+            var gHtml = "";
+            Object.keys(groups).forEach(function(bg) {
+                var count = groups[bg];
+                var color = count <= 2 ? "#EF4444" : (count <= 5 ? "#F59E0B" : "#10B981");
+                gHtml += "<div style='background:#F9FAFB; border:1px solid #E5E7EB; border-radius:8px; padding:0.75rem; text-align:center;'>";
+                gHtml += "<div style='font-size:1.15rem; font-weight:800; color:#111827;'>" + bg + "</div>";
+                gHtml += "<div style='font-size:1.4rem; font-weight:700; color:" + color + ";'>" + count + "</div>";
+                gHtml += "<div style='font-size:0.75rem; color:#6B7280;'>units</div>";
+                gHtml += "</div>";
+            });
+            bgGrid.innerHTML = gHtml;
+
+            // Render Shortages List
+            var sList = document.getElementById("shortagesList");
+            var shortages = data.shortages || [];
+            if (shortages.length === 0) {
+                sList.innerHTML = "<p class='text-muted' style='color:#10B981;'>✓ All blood groups currently meet reserve safety thresholds.</p>";
+            } else {
+                var sHtml = "<ul class='benefit-list'>";
+                shortages.forEach(function(s) {
+                    var sColor = s.severity === "CRITICAL SHORTAGE" ? "#EF4444" : "#F59E0B";
+                    sHtml += "<li><strong>" + s.blood_group + "</strong>: Available " + s.available_units + " units vs Demand " + s.demand_units + " units &mdash; <span style='color:" + sColor + "; font-weight:700;'>" + s.severity + "</span></li>";
+                });
+                sHtml += "</ul>";
+                sList.innerHTML = sHtml;
+            }
+        })
+        .catch(function(err) {
+            document.getElementById("bgInventoryGrid").innerHTML = "<div class='text-muted'>Analytics Service is currently unreachable at /api/analytics/overview.</div>";
+        });
+}
+
+function loadPredictions(days) {
+    var loading = document.getElementById("predictionsLoading");
+    var wrapper = document.getElementById("predictionsTableWrapper");
+    var tbody = document.getElementById("predictionsTableBody");
+    loading.style.display = "block";
+    loading.innerText = "Computing " + days + "-day forecast models...";
+    wrapper.style.display = "none";
+
+    fetch("/api/analytics/predictions/shortages?horizon_days=" + days)
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            loading.style.display = "none";
+            if (res.status === "error") {
+                loading.style.display = "block";
+                loading.innerText = "Forecast service unavailable: " + res.message;
+                return;
+            }
+            var forecasts = res.data.forecasts || [];
+            var html = "";
+            forecasts.forEach(function(f) {
+                var riskBg = f.risk_assessment === "HIGH RISK" ? "#EF4444" : (f.risk_assessment === "MODERATE RISK" ? "#F59E0B" : "#10B981");
+                html += "<tr>";
+                html += "<td><strong>" + f.blood_group + "</strong></td>";
+                html += "<td>" + f.current_units + " units</td>";
+                html += "<td>" + f.burn_rate_units_per_day + " units/day</td>";
+                html += "<td>" + f.projected_depletion_days + " days</td>";
+                html += "<td>" + f.projected_units_remaining + " units</td>";
+                html += "<td><span style='background:" + riskBg + "; color:#fff; font-size:0.75rem; font-weight:700; padding:2px 8px; border-radius:4px;'>" + f.risk_assessment + "</span></td>";
+                html += "</tr>";
+            });
+            tbody.innerHTML = html;
+            wrapper.style.display = "block";
+        })
+        .catch(function(err) {
+            loading.style.display = "block";
+            loading.innerText = "Predictive Analytics service is currently unreachable.";
+        });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    loadAnalyticsOverview();
+    loadPredictions(7);
+});
+</script>
+{% endblock %}

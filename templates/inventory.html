@@ -1,0 +1,318 @@
+{% extends "base.html" %}
+
+{% block title %}Inventory &amp; Stock Intelligence — BloodConnect{% endblock %}
+
+{% block content %}
+<section class="page-header-section">
+    <div class="container">
+        <h1 class="page-title">Blood Bank Inventory Intelligence</h1>
+        <p class="page-subtitle">Real-time stock reservation, idempotent blood issuance, batch expiry monitoring, and transaction auditing</p>
+    </div>
+</section>
+
+<div class="container page-content-container">
+    <!-- Status / Alert Message Container -->
+    <div id="inventoryAlertBox" style="display:none; margin-bottom: 1.5rem;" class="alert" role="alert"></div>
+
+    <div class="two-col-layout">
+        <!-- Main Column: Stock Table & Transaction Ledger -->
+        <div>
+            <!-- Active Stock Section -->
+            <div class="form-preview-card" style="margin-bottom: 2rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3>Real-Time Blood Stock Reserves</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="loadInventoryStock()">↻ Refresh Stock</button>
+                </div>
+                <p class="text-muted">Live batches queried directly from the Inventory Microservice (`inventory` schema).</p>
+
+                <div id="stockTableLoading" class="text-muted">Loading live blood inventory batches...</div>
+                <div id="stockTableWrapper" style="overflow-x: auto; display: none;">
+                    <table class="results-table" style="width: 100%; font-size: 0.9rem;">
+                        <thead>
+                            <tr>
+                                <th>Stock ID</th>
+                                <th>Blood Bank</th>
+                                <th>City</th>
+                                <th>Group</th>
+                                <th>Component</th>
+                                <th>Available</th>
+                                <th>Expiry Date</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stockTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Transaction Audit Ledger -->
+            <div class="form-preview-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                    <h3>Stock Transaction Ledger</h3>
+                    <button class="btn btn-secondary btn-sm" onclick="loadTransactions()">↻ Refresh Transactions</button>
+                </div>
+                <p class="text-muted">Immutable log of DONATION_IN, ISSUE_OUT, and stock adjustments.</p>
+                <div id="transactionsTableLoading" class="text-muted">Loading transaction records...</div>
+                <div id="transactionsTableWrapper" style="overflow-x: auto; display: none;">
+                    <table class="results-table" style="width: 100%; font-size: 0.85rem;">
+                        <thead>
+                            <tr>
+                                <th>TXN ID</th>
+                                <th>Type</th>
+                                <th>Stock Ref</th>
+                                <th>Units</th>
+                                <th>Staff / Actor</th>
+                                <th>Timestamp</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sidebar Column: Action Forms & Safety Controls -->
+        <div>
+            <!-- Add Donation Form -->
+            <div class="feature-info-card" style="margin-bottom: 2rem;">
+                <h3>Add Verified Donation (DONATION_IN)</h3>
+                <p class="text-muted" style="font-size: 0.85rem;">Only authorized blood bank personnel can add incoming units.</p>
+
+                <form id="addDonationForm" onsubmit="submitDonation(event)">
+                    <div class="form-group">
+                        <label class="form-label">Blood Bank Name</label>
+                        <input type="text" id="don_bank_name" class="form-control" value="City Life Blood Center" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group flex-1">
+                            <label class="form-label">Blood Group</label>
+                            <select id="don_group" class="form-control" required>
+                                {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
+                                <option value="{{ bg }}">{{ bg }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="form-group flex-1">
+                            <label class="form-label">Component</label>
+                            <select id="don_component" class="form-control">
+                                <option value="Whole Blood">Whole Blood</option>
+                                <option value="Red Blood Cells">Red Blood Cells</option>
+                                <option value="Platelets">Platelets</option>
+                                <option value="Plasma">Plasma</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group flex-1">
+                            <label class="form-label">Units</label>
+                            <input type="number" id="don_units" class="form-control" min="1" max="20" value="1" required>
+                        </div>
+                        <div class="form-group flex-1">
+                            <label class="form-label">City</label>
+                            <input type="text" id="don_city" class="form-control" value="Mumbai" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Donor ID (Optional)</label>
+                        <input type="text" id="don_donor_id" class="form-control" placeholder="e.g. BC-2026-A1B2">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Add to Stock</button>
+                </form>
+            </div>
+
+            <!-- Issue Blood Form (with Idempotency) -->
+            <div class="feature-info-card">
+                <h3>Issue Blood Units (ISSUE_OUT)</h3>
+                <p class="text-muted" style="font-size: 0.85rem;">Protected with cryptographic idempotency keys to prevent double-issuance on network retry.</p>
+
+                <form id="issueBloodForm" onsubmit="submitIssuance(event)">
+                    <div class="form-group">
+                        <label class="form-label">Stock Batch ID</label>
+                        <input type="text" id="issue_stock_id" class="form-control" placeholder="e.g. STK-1A2B" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Units to Issue</label>
+                        <input type="number" id="issue_units" class="form-control" min="1" max="10" value="1" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Hospital / Recipient Name</label>
+                        <input type="text" id="issue_hospital" class="form-control" placeholder="e.g. Grace Memorial ICU" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Recipient User ID (Optional)</label>
+                        <input type="text" id="issue_recipient_id" class="form-control" placeholder="e.g. USR-RECIPIENT-01">
+                    </div>
+                    <button type="submit" class="btn btn-secondary btn-block">Issue Units (Idempotent)</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showAlert(msg, isSuccess) {
+    var box = document.getElementById("inventoryAlertBox");
+    box.style.display = "block";
+    box.className = "alert " + (isSuccess ? "alert-success" : "alert-danger");
+    box.innerText = msg;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function loadInventoryStock() {
+    var loading = document.getElementById("stockTableLoading");
+    var wrapper = document.getElementById("stockTableWrapper");
+    var tbody = document.getElementById("stockTableBody");
+    loading.style.display = "block";
+    loading.innerText = "Loading live blood inventory batches...";
+    wrapper.style.display = "none";
+
+    fetch("/api/inventory/stock")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            loading.style.display = "none";
+            if (res.status === "error") {
+                loading.style.display = "block";
+                loading.innerText = "Service unavailable: " + res.message;
+                return;
+            }
+            var items = res.data || [];
+            if (items.length === 0) {
+                loading.style.display = "block";
+                loading.innerText = "No active blood stock batches found in inventory database.";
+                return;
+            }
+            var html = "";
+            items.forEach(function(s) {
+                html += "<tr>";
+                html += "<td><code>" + s.stock_id + "</code></td>";
+                html += "<td>" + s.blood_bank_name + "</td>";
+                html += "<td>" + s.city + "</td>";
+                html += "<td><strong>" + s.blood_group + "</strong></td>";
+                html += "<td>" + s.component + "</td>";
+                html += "<td><span class='badge' style='background:#DC2626; color:#fff; font-size:0.9rem; padding:2px 8px; border-radius:4px;'>" + s.units_available + " units</span></td>";
+                html += "<td>" + s.expiry_date + "</td>";
+                html += "<td><span style='color:#10B981; font-weight:600;'>" + s.status + "</span></td>";
+                html += "</tr>";
+            });
+            tbody.innerHTML = html;
+            wrapper.style.display = "block";
+        })
+        .catch(function(err) {
+            loading.style.display = "block";
+            loading.innerText = "Inventory Service is currently unreachable at /api/inventory/stock. Ensure Inventory Microservice is running.";
+        });
+}
+
+function loadTransactions() {
+    var loading = document.getElementById("transactionsTableLoading");
+    var wrapper = document.getElementById("transactionsTableWrapper");
+    var tbody = document.getElementById("transactionsTableBody");
+    loading.style.display = "block";
+    wrapper.style.display = "none";
+
+    fetch("/api/inventory/transactions")
+        .then(function(r) { return r.json(); })
+        .then(function(res) {
+            loading.style.display = "none";
+            var items = res.data || [];
+            if (items.length === 0) {
+                loading.style.display = "block";
+                loading.innerText = "No transaction log records found.";
+                return;
+            }
+            var html = "";
+            items.forEach(function(t) {
+                var color = t.transaction_type === "DONATION_IN" ? "#10B981" : "#EF4444";
+                html += "<tr>";
+                html += "<td><code>" + t.transaction_id + "</code></td>";
+                html += "<td><span style='color:" + color + "; font-weight:700;'>" + t.transaction_type + "</span></td>";
+                html += "<td>" + t.stock_id + "</td>";
+                html += "<td>" + t.units + " unit(s)</td>";
+                html += "<td>" + t.staff_id + "</td>";
+                html += "<td>" + t.created_at + "</td>";
+                html += "</tr>";
+            });
+            tbody.innerHTML = html;
+            wrapper.style.display = "block";
+        })
+        .catch(function(err) {
+            loading.style.display = "block";
+            loading.innerText = "Transactions service currently unreachable.";
+        });
+}
+
+function submitDonation(e) {
+    e.preventDefault();
+    var payload = {
+        blood_bank_name: document.getElementById("don_bank_name").value,
+        blood_group: document.getElementById("don_group").value,
+        component: document.getElementById("don_component").value,
+        units: parseInt(document.getElementById("don_units").value, 10),
+        city: document.getElementById("don_city").value,
+        donor_id: document.getElementById("don_donor_id").value || null,
+        staff_id: "{{ session.get('user_id', 'STF-WEB-01') }}"
+    };
+
+    fetch("/api/inventory/donation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.status === "success") {
+            showAlert("Success: " + res.message + " (Stock ID: " + res.data.stock_id + ")", true);
+            loadInventoryStock();
+            loadTransactions();
+            document.getElementById("addDonationForm").reset();
+        } else {
+            showAlert("Error: " + res.message, false);
+        }
+    })
+    .catch(function(err) {
+        showAlert("Failed to contact Inventory Service: " + err, false);
+    });
+}
+
+function submitIssuance(e) {
+    e.preventDefault();
+    var idempotencyKey = "IDEM-" + Math.random().toString(36).substring(2, 15) + "-" + Date.now();
+    var payload = {
+        stock_id: document.getElementById("issue_stock_id").value.trim(),
+        units: parseInt(document.getElementById("issue_units").value, 10),
+        hospital_name: document.getElementById("issue_hospital").value.trim(),
+        recipient_id: document.getElementById("issue_recipient_id").value.trim() || null,
+        staff_id: "{{ session.get('user_id', 'STF-WEB-01') }}",
+        notes: "Authorized issuance via web portal"
+    };
+
+    fetch("/api/inventory/issue", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-Idempotency-Key": idempotencyKey
+        },
+        body: JSON.stringify(payload)
+    })
+    .then(function(r) { return r.json(); })
+    .then(function(res) {
+        if (res.status === "success") {
+            showAlert("Issuance Complete: " + res.message + " (Remaining: " + res.data.remaining_units + " units)", true);
+            loadInventoryStock();
+            loadTransactions();
+            document.getElementById("issueBloodForm").reset();
+        } else {
+            showAlert("Issuance Failed: " + res.message, false);
+        }
+    })
+    .catch(function(err) {
+        showAlert("Failed to contact Inventory Service: " + err, false);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    loadInventoryStock();
+    loadTransactions();
+});
+</script>
+{% endblock %}
