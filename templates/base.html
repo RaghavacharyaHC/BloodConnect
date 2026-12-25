@@ -60,15 +60,6 @@
                     <li class="nav-item">
                         <a href="{{ url_for('become_donor') }}" class="nav-link {% if request.endpoint == 'become_donor' %}active{% endif %}">Become a Donor</a>
                     </li>
-                    <li class="nav-item">
-                        <a href="{{ url_for('emergency_portal') }}" class="nav-link {% if request.endpoint == 'emergency_portal' %}active{% endif %}">Emergency</a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url_for('inventory_portal') }}" class="nav-link {% if request.endpoint == 'inventory_portal' %}active{% endif %}">Inventory</a>
-                    </li>
-                    <li class="nav-item">
-                        <a href="{{ url_for('analytics_portal') }}" class="nav-link {% if request.endpoint == 'analytics_portal' %}active{% endif %}">Analytics</a>
-                    </li>
                     {% if session.get('user_id') or session.get('donor_id') or session.get('is_staff') %}
                     <li class="nav-item">
                         <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.endpoint == 'dashboard' %}active{% endif %}">Dashboard</a>

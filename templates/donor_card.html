@@ -61,7 +61,7 @@
                         </div>
                         <div class="id-field flex-1">
                             <span class="id-label">Issue Date</span>
-                            <span class="id-value">{{ donor.created_at[:10] if donor.created_at else '2026' }}</span>
+                            <span class="id-value">{{ (donor.created_at|string)[:10] if donor.created_at else '2026' }}</span>
                         </div>
                     </div>
 

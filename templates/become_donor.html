@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 
-{% block title %}Account Registration — BloodConnect Multi-Role Onboarding{% endblock %}
+{% block title %}Become a Donor — BloodConnect Community Registration{% endblock %}
 
 {% block content %}
 <section class="page-header-section">
     <div class="container">
-        <h1 class="page-title">BloodConnect Account Registration</h1>
-        <p class="page-subtitle">Join the life-saving network as a Donor, Patient/Attendant, Blood Bank Staff, or Hospital Coordinator</p>
+        <h1 class="page-title">Volunteer Blood Donor Registration</h1>
+        <p class="page-subtitle">Join the BloodConnect community donor network and receive your Digital Donor ID &amp; QR pass</p>
     </div>
 </section>
 
@@ -16,21 +16,18 @@
         <div class="feature-info-card">
             <h2>Your Digital Community Profile</h2>
             <p>
-                Every registration creates a secure, verifiable record isolated within our microservices architecture:
+                Every registration creates a secure, verifiable donor pass with privacy safeguards built in:
             </p>
 
             <ul class="benefit-list">
                 <li>
-                    <strong>🪪 Digital Donor ID &amp; QR Pass:</strong> Donors receive an unpredictable 256-bit QR pass and unique ID (e.g., <code>BC-2026-XXXX</code>) with zero PII embedded in the QR matrix.
+                    <strong>🪪 Digital Donor ID &amp; QR Pass:</strong> Receive an unpredictable 256-bit QR pass and unique ID (e.g., <code>BC-2026-XXXX</code>) with zero PII embedded in the QR matrix.
                 </li>
                 <li>
-                    <strong>🚨 Emergency Coordination:</strong> Patients and attendants can trigger urgent blood requests with instant hospital stock matching and consented donor discovery.
+                    <strong>🛡️ Privacy Safeguards:</strong> Phone numbers are masked on public search pages (e.g. <code>+91 98*****210</code>) and email addresses remain private.
                 </li>
                 <li>
-                    <strong>🏥 Institutional Staff Portal:</strong> Hospital and blood bank personnel manage inventory with negative-stock prevention, idempotent issuances, and KYC verification review.
-                </li>
-                <li>
-                    <strong>🛡️ Zero-Trust Security &amp; RBAC:</strong> Phone masking (e.g. <code>+91 98*****210</code>), HMAC-SHA256 tokens, and strict audit logging.
+                    <strong>🏥 Verified Donation Records:</strong> Only authenticated hospital/blood bank staff can verify and record donations.
                 </li>
             </ul>
 
@@ -45,7 +42,7 @@
         <!-- Functional Registration Form -->
         <div class="form-preview-card">
             <h3>Donor Registration</h3>
-            <p class="text-muted">Select your account type. Required fields marked with <span class="required">*</span>.</p>
+            <p class="text-muted">Complete your donor details below. Required fields marked with <span class="required">*</span>.</p>
 
             {% if error %}
             <div class="alert alert-danger" role="alert">
@@ -54,18 +51,6 @@
             {% endif %}
 
             <form action="{{ url_for('become_donor') }}" method="POST" class="donor-reg-form" id="regForm">
-                <!-- Account Type Dropdown -->
-                <div class="form-group">
-                    <label for="roleSelect" class="form-label">Account Type <span class="required">*</span></label>
-                    <select id="roleSelect" name="role" class="form-control" onchange="toggleRoleFields()" required>
-                        <option value="donor" {% if not form_data or form_data.role == 'donor' %}selected{% endif %}>Volunteer Blood Donor</option>
-                        <option value="patient" {% if form_data and form_data.role == 'patient' %}selected{% endif %}>Patient / Blood Recipient</option>
-                        <option value="blood_bank_staff" {% if form_data and form_data.role == 'blood_bank_staff' %}selected{% endif %}>Blood Bank Staff</option>
-                        <option value="hospital_staff" {% if form_data and form_data.role == 'hospital_staff' %}selected{% endif %}>Hospital Staff</option>
-                    </select>
-                    <small class="form-text-hint">Public Administrator registration is blocked for security.</small>
-                </div>
-
                 <!-- Full Name -->
                 <div class="form-group">
                     <label for="name" class="form-label">Full Name <span class="required">*</span></label>
@@ -82,11 +67,11 @@
                     >
                 </div>
 
-                <!-- Blood Group & Age (Donor specific) -->
+                <!-- Blood Group & Age -->
                 <div class="form-row" id="donorFieldsRow">
                     <div class="form-group flex-1">
                         <label for="blood_group" class="form-label">Blood Group <span class="required">*</span></label>
-                        <select id="blood_group" name="blood_group" class="form-control">
+                        <select id="blood_group" name="blood_group" class="form-control" required>
                             <option value="" disabled {% if not form_data or not form_data.blood_group %}selected{% endif %}>Select</option>
                             {% for bg in ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}
                             <option value="{{ bg }}" {% if form_data and form_data.blood_group == bg %}selected{% endif %}>{{ bg }}</option>
@@ -105,34 +90,8 @@
                             value="{{ form_data.age if form_data else '' }}"
                             min="18"
                             max="65"
+                            required
                         >
-                    </div>
-                </div>
-
-                <!-- Staff Fields (Institution Name & Employee ID) -->
-                <div id="staffFields" style="display: none;">
-                    <div class="form-group">
-                        <label for="institution_name" class="form-label">Institution / Hospital Name <span class="required">*</span></label>
-                        <input
-                            type="text"
-                            id="institution_name"
-                            name="institution_name"
-                            class="form-control"
-                            placeholder="e.g. Apollo Memorial Hospital, City Blood Center"
-                            value="{{ form_data.institution_name if form_data else '' }}"
-                        >
-                    </div>
-                    <div class="form-group">
-                        <label for="employee_id" class="form-label">Official Employee / License ID <span class="required">*</span></label>
-                        <input
-                            type="text"
-                            id="employee_id"
-                            name="employee_id"
-                            class="form-control"
-                            placeholder="e.g. STF-2026-9901"
-                            value="{{ form_data.employee_id if form_data else '' }}"
-                        >
-                        <small class="form-text-hint">Staff accounts require Administrator review before full verification.</small>
                     </div>
                 </div>
 
@@ -144,7 +103,7 @@
                         id="city"
                         name="city"
                         class="form-control"
-                        placeholder="e.g. Mumbai, Pune, North Campus"
+                        placeholder="e.g. Town, Locality, or Campus"
                         value="{{ form_data.city if form_data else '' }}"
                         required
                         minlength="2"
@@ -179,64 +138,35 @@
                         id="email"
                         name="email"
                         class="form-control"
-                        placeholder="name@college.edu or staff@hospital.org"
+                        placeholder="name@example.com"
                         value="{{ form_data.email if form_data else '' }}"
                         required
                     >
                 </div>
 
-                <!-- Account Password -->
+                <!-- Account Password (Optional for login) -->
                 <div class="form-group">
                     <label for="password" class="form-label">
-                        Account Password <span class="required">*</span>
+                        Account Password <span class="text-muted">(Optional — set to enable portal login)</span>
                     </label>
                     <input
                         type="password"
                         id="password"
                         name="password"
                         class="form-control"
-                        placeholder="Minimum 6 characters"
+                        placeholder="Minimum 6 characters (optional)"
                         minlength="6"
-                        required
                     >
                     <small class="form-text-hint">Passwords are securely hashed using PBKDF2:SHA256.</small>
                 </div>
 
                 <button type="submit" class="btn btn-primary btn-block btn-lg" id="submitRegBtn">
-                    Create Account &amp; Proceed
+                    Register &amp; Generate Donor Card
                 </button>
             </form>
 
-            <script>
-            function toggleRoleFields() {
-                var role = document.getElementById("roleSelect").value;
-                var donorRow = document.getElementById("donorFieldsRow");
-                var staffFields = document.getElementById("staffFields");
-                var bg = document.getElementById("blood_group");
-                var age = document.getElementById("age");
-
-                if (role === "donor") {
-                    donorRow.style.display = "flex";
-                    staffFields.style.display = "none";
-                    bg.required = true;
-                    age.required = true;
-                } else if (role === "blood_bank_staff" || role === "hospital_staff") {
-                    donorRow.style.display = "none";
-                    staffFields.style.display = "block";
-                    bg.required = false;
-                    age.required = false;
-                } else {
-                    donorRow.style.display = "none";
-                    staffFields.style.display = "none";
-                    bg.required = false;
-                    age.required = false;
-                }
-            }
-            document.addEventListener("DOMContentLoaded", toggleRoleFields);
-            </script>
-
             <div class="privacy-guarantee">
-                🔒 Protected by BloodConnect Zero-Trust Microservice Architecture.
+                🔒 Privacy-first donor verification &bull; Zero PII stored inside QR codes.
             </div>
         </div>
     </div>

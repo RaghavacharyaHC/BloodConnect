@@ -72,10 +72,9 @@
                     <label for="login_role" class="form-label">Select Role</label>
                     <select id="login_role" name="role" class="form-control" required>
                         <option value="donor" {% if role == 'donor' or not role %}selected{% endif %}>Volunteer Donor</option>
-                        <option value="patient" {% if role == 'patient' %}selected{% endif %}>Patient / Blood Recipient</option>
-                        <option value="blood_bank_staff" {% if role == 'blood_bank_staff' or role == 'hospital' %}selected{% endif %}>Blood Bank Staff</option>
-                        <option value="hospital_staff" {% if role == 'hospital_staff' %}selected{% endif %}>Hospital Staff</option>
-                        <option value="admin" {% if role == 'admin' %}selected{% endif %}>System Administrator</option>
+                        <option value="hospital" {% if role in ['hospital', 'hospital_staff', 'blood_bank_staff'] %}selected{% endif %}>Hospital / Blood Bank Staff</option>
+                        <option value="patient" {% if role == 'patient' %}selected{% endif %}>Patient / Blood Recipient (Upcoming)</option>
+                        <option value="admin" {% if role == 'admin' %}selected{% endif %}>Administrator (Upcoming)</option>
                     </select>
                 </div>
 
@@ -109,14 +108,8 @@
                 </button>
             </form>
 
-            <div class="callout-box" style="margin-top: 1rem; font-size: 0.85rem;">
-                <strong>Demo Credentials for Evaluation:</strong><br>
-                &bull; <em>Admin:</em> admin@bloodconnect.local / AdminPass@2026<br>
-                &bull; <em>Staff:</em> staff.apollo@hospital.local / StaffPass@2026
-            </div>
-
             <div class="login-footer-links">
-                <a href="{{ url_for('become_donor') }}">New user? Create account</a>
+                <a href="{{ url_for('become_donor') }}">New donor? Register here</a>
                 <span>&bull;</span>
                 <a href="{{ url_for('home') }}">Back to Home</a>
             </div>

@@ -415,7 +415,7 @@ def login():
             flash(f"Welcome back, {donor['name']}!", "success")
             return redirect(url_for("donor_card", donor_id=donor["donor_id"]))
 
-        elif role == "hospital":
+        elif role in ("hospital", "hospital_staff", "blood_bank_staff"):
             staff = get_staff_by_email(email)
             if not staff or not check_password_hash(staff["password_hash"], password):
                 return render_template("login.html", error="Invalid hospital staff credentials.", role=role, email=email)
