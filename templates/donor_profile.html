@@ -48,7 +48,9 @@
 
             <div class="profile-field-box">
                 <span class="field-title">Member Since</span>
-                <span class="field-detail">{{ donor.created_at[:10] if donor.created_at else '2026' }}</span>
+                <span class="field-detail">{{ donor.created_at.strftime('%Y-%m-%d') if donor.created_at and
+                    donor.created_at is not string else (donor.created_at[:10] if donor.created_at else '2026')
+                    }}</span>
             </div>
         </div>
 
@@ -58,10 +60,13 @@
             <div>
                 <h4>BloodConnect Community Privacy Guarantee</h4>
                 <p>
-                    In accordance with patient and donor privacy standards, <strong>email addresses, full personal phone numbers, and individual clinical donation histories are strictly protected from public access</strong>.
+                    In accordance with patient and donor privacy standards, <strong>email addresses, full personal phone
+                        numbers, and individual clinical donation histories are strictly protected from public
+                        access</strong>.
                 </p>
                 <p class="shield-sub">
-                    Authorized hospital and blood bank clinicians must authenticate through the staff portal to verify donor eligibility and log official units.
+                    Authorized hospital and blood bank clinicians must authenticate through the staff portal to verify
+                    donor eligibility and log official units.
                 </p>
             </div>
         </div>
