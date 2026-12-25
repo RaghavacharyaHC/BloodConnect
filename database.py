@@ -138,7 +138,7 @@ def get_db(db_path: Optional[str] = None) -> DatabaseConnection:
             )
         raw_url = (os.environ.get("DATABASE_URL") or os.environ.get("POSTGRES_URL") or "").strip()
         dsn = normalize_postgres_url(raw_url)
-        raw_conn = psycopg2.connect(dsn, cursor_factory=psycopg2.extras.RealDictCursor)
+        raw_conn = psycopg2.connect(dsn, cursor_factory=psycopg2.extras.RealDictCursor, connect_timeout=5)
         return DatabaseConnection(raw_conn, engine_type="postgres")
     else:
         path = db_path or os.environ.get("BLOODCONNECT_DB", DEFAULT_DB_PATH)

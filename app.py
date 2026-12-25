@@ -24,6 +24,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from database import (
     init_db,
     get_db,
+    get_database_engine,
     create_donor,
     get_donor_by_id,
     get_donor_by_token,
@@ -89,8 +90,30 @@ app.secret_key = get_secret_key()
 # when deployed behind reverse proxies such as Vercel, Nginx, or AWS ALB.
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 
-# Initialize database tables on startup (idempotent, safe on both SQLite and PostgreSQL)
-init_db()
+def should_auto_init_db() -> bool:
+    """
+    Determines whether database tables should be initialized automatically on startup.
+    - AUTO_INIT_DB='0' or 'false': skip automatic initialization.
+    - AUTO_INIT_DB='1' or 'true': run automatic initialization.
+    - Unset: automatically initialize local SQLite, but skip PostgreSQL in Vercel/production.
+    """
+    auto_init = os.environ.get("AUTO_INIT_DB", "").strip().lower()
+    if auto_init in ("0", "false"):
+        return False
+    if auto_init in ("1", "true"):
+        return True
+
+    is_vercel_or_prod = (
+        os.environ.get("VERCEL") is not None
+        or os.environ.get("FLASK_ENV") == "production"
+    )
+    if get_database_engine() == "postgres" and is_vercel_or_prod:
+        return False
+    return True
+
+
+if should_auto_init_db():
+    init_db()
 
 
 def get_public_url(endpoint: str, **values) -> str:
